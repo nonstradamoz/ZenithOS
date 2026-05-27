@@ -2,11 +2,11 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Human OS — Life Intelligence System',
-  description: 'A behavioral intelligence system and life operating system that helps you understand your emotions, focus, energy, and patterns.',
+  title: 'Zenith — Life Intelligence System',
+  description: 'Track your emotional patterns, avoid burnout, and get AI insights on your behavior.',
   keywords: ['life OS', 'emotional intelligence', 'behavioral analytics', 'mental health', 'productivity'],
   openGraph: {
-    title: 'Human OS — Life Intelligence System',
+    title: 'Zenith — Life Intelligence System',
     description: 'Your intelligent life companion. Understand yourself at a systems level.',
     type: 'website',
   },

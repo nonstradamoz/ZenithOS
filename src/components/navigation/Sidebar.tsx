@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Zap,
   MessageCircle,
+  Sparkles,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -43,15 +44,12 @@ export default function Sidebar() {
           sidebarCollapsed && 'justify-center px-0'
         )}
       >
-        <div
-          className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 shadow-glow"
-          style={{ background: 'var(--grad-iris)' }}
-        >
-          <span className="font-display font-bold text-sm text-primary-foreground">H</span>
+        <div className="w-8 h-8 rounded-xl bg-primary/20 flex items-center justify-center border border-primary/30 shadow-glow shrink-0">
+          <Sparkles className="text-primary" size={16} />
         </div>
         {!sidebarCollapsed && (
           <div className="whitespace-nowrap">
-            <p className="font-display font-semibold text-[15px] text-foreground leading-tight">Human OS</p>
+            <p className="font-display font-semibold text-[15px] text-foreground leading-tight">Zenith</p>
             <p className="text-[10px] text-muted-foreground tracking-wider">Life intelligence</p>
           </div>
         )}

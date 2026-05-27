@@ -1,5 +1,6 @@
 import AmbientBackground from '@/components/ui/AmbientBackground'
 import Link from 'next/link'
+import { Sparkles } from 'lucide-react'
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -8,14 +9,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       <div className="hidden lg:flex lg:w-[42%] relative z-10 flex-col justify-between p-12 border-r border-border">
         <Link href="/" className="flex items-center gap-3">
-          <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center shadow-glow"
-            style={{ background: 'var(--grad-iris)' }}
-          >
-            <span className="font-display font-bold text-primary-foreground">H</span>
+          <div className="w-10 h-10 rounded-2xl bg-primary/20 flex items-center justify-center border border-primary/30 shadow-glow">
+            <Sparkles className="text-primary" size={20} />
           </div>
           <div>
-            <p className="font-display font-semibold text-lg text-foreground">Human OS</p>
+            <p className="font-display font-semibold text-lg text-foreground">Zenith</p>
             <p className="text-xs text-muted-foreground">Life intelligence</p>
           </div>
         </Link>
@@ -37,13 +35,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div className="flex-1 relative z-10 flex items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-[400px]">
           <div className="lg:hidden flex items-center justify-center gap-3 mb-10">
-            <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center"
-              style={{ background: 'var(--grad-iris)' }}
-            >
-              <span className="font-display font-bold text-sm text-primary-foreground">H</span>
+            <div className="w-10 h-10 rounded-2xl bg-primary/20 flex items-center justify-center border border-primary/30 shadow-glow">
+              <Sparkles className="text-primary" size={20} />
             </div>
-            <p className="font-display font-semibold text-lg text-foreground">Human OS</p>
+            <p className="font-display font-semibold text-lg text-foreground">Zenith</p>
           </div>
           {children}
         </div>

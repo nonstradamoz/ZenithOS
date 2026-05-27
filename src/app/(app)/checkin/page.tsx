@@ -336,7 +336,7 @@ export default function CheckInPage() {
             <Sparkles size={18} className="text-primary" />
           </div>
           <div>
-            <h2 className="font-display font-semibold text-foreground">HumanOS Guide</h2>
+            <h2 className="font-display font-semibold text-foreground">Zenith Guide</h2>
             <p className="text-xs text-muted-foreground flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span> AI Assistant Online
             </p>
