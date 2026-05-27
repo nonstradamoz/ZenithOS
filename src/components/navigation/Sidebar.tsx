@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useUIStore } from '@/stores/ui.store'
@@ -13,7 +14,6 @@ import {
   ChevronRight,
   Zap,
   MessageCircle,
-  Sparkles,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -44,8 +44,8 @@ export default function Sidebar() {
           sidebarCollapsed && 'justify-center px-0'
         )}
       >
-        <div className="w-8 h-8 rounded-xl bg-primary/20 flex items-center justify-center border border-primary/30 shadow-glow shrink-0">
-          <Sparkles className="text-primary" size={16} />
+        <div className="w-8 h-8 rounded-xl bg-black flex items-center justify-center shadow-glow shrink-0 overflow-hidden border border-border">
+          <Image src="/logo.png" alt="Zenith Logo" width={32} height={32} className="object-cover" />
         </div>
         {!sidebarCollapsed && (
           <div className="whitespace-nowrap">
