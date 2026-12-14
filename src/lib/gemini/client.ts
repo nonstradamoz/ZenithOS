@@ -1,8 +1,11 @@
 import { GoogleGenAI } from '@google/genai'
 
-// Updated free-tier Gemini model (Gemini 3.8 Flash)
+// Updated free-tier Gemini models
 export const GEMINI_FREE_MODEL =
   process.env.GEMINI_MODEL || 'gemini-3.8-flash'
+
+export const GEMINI_FAST_MODEL =
+  process.env.GEMINI_FAST_MODEL || 'gemini-3.5-flash-lite'
 
 let cachedClient: GoogleGenAI | null = null
 

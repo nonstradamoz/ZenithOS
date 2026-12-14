@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { getGeminiClient, GEMINI_FREE_MODEL } from '@/lib/gemini/client'
+import { getGeminiClient, GEMINI_FAST_MODEL } from '@/lib/gemini/client'
 import { buildCompanionPrompt } from '@/lib/openai/prompts'
 
 export async function POST(req: NextRequest) {
@@ -12,36 +12,50 @@ export async function POST(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    // Save user message
-    const { error: userInsertError } = await supabase.from('companion_messages').insert({
-      user_id: user.id,
-      role: 'user',
-      content: message
-    })
+    const threeDaysAgo = new Date(Date.now() - 3 * 86400000).toISOString()
+
+    // Run DB write and context/history reads in parallel to minimize latency
+    const [
+      { error: userInsertError },
+      { data: profile },
+      { data: insights },
+      { data: checkins },
+      { data: history, error: historyErr },
+    ] = await Promise.all([
+      supabase.from('companion_messages').insert({
+        user_id: user.id,
+        role: 'user',
+        content: message,
+      }),
+      supabase.from('profiles').select('display_name').eq('id', user.id).single(),
+      supabase
+        .from('insights')
+        .select('title, body')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(5),
+      supabase
+        .from('checkins')
+        .select('mood_label, energy, notes, checked_in_at')
+        .eq('user_id', user.id)
+        .gte('checked_in_at', threeDaysAgo)
+        .order('checked_in_at', { ascending: false }),
+      supabase
+        .from('companion_messages')
+        .select('role, content')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(10),
+    ])
 
     if (userInsertError) {
       console.error('Failed to save user message:', userInsertError)
     }
 
-    // Fetch context
-    const { data: profile } = await supabase.from('profiles').select('display_name').eq('id', user.id).single()
     const userName = profile?.display_name || 'there'
-
-    const { data: insights } = await supabase.from('insights').select('title, body').eq('user_id', user.id).order('created_at', { ascending: false }).limit(5)
-    
-    const threeDaysAgo = new Date(Date.now() - 3 * 86400000).toISOString()
-    const { data: checkins } = await supabase.from('checkins').select('mood_label, energy, notes, checked_in_at').eq('user_id', user.id).gte('checked_in_at', threeDaysAgo).order('checked_in_at', { ascending: false })
-
     const systemPrompt = buildCompanionPrompt(userName, insights || [], checkins || [])
 
-    // Fetch last 10 messages for conversation history (excluding the one we just tried to insert)
-    let formattedHistory: any[] = []
-    const { data: history, error: historyErr } = await supabase.from('companion_messages')
-      .select('role, content')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(10)
-    
+    let formattedHistory: { role: 'user' | 'assistant'; content: string }[] = []
     if (!historyErr && history) {
       // Reverse so oldest is first
       formattedHistory = history.reverse().map(m => ({ role: m.role as 'user' | 'assistant', content: m.content }))
@@ -67,7 +81,7 @@ export async function POST(req: NextRequest) {
     }
 
     const response = await getGeminiClient().models.generateContent({
-      model: GEMINI_FREE_MODEL,
+      model: GEMINI_FAST_MODEL,
       contents: geminiContents,
       config: {
         systemInstruction: systemPrompt,
