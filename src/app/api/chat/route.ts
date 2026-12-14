@@ -80,37 +80,55 @@ export async function POST(req: NextRequest) {
       geminiContents.shift()
     }
 
-    const response = await getGeminiClient().models.generateContent({
+    const stream = await getGeminiClient().models.generateContentStream({
       model: GEMINI_FAST_MODEL,
       contents: geminiContents,
       config: {
         systemInstruction: systemPrompt,
-        maxOutputTokens: 500,
+        maxOutputTokens: 250,
         temperature: 0.7,
       },
     })
 
-    const botReply = response.text?.trim() || "I'm not sure what to say, but I'm here for you."
+    const encoder = new TextEncoder()
+    const readable = new ReadableStream({
+      async start(controller) {
+        let fullReply = ''
+        try {
+          for await (const chunk of stream) {
+            const text = chunk.text
+            if (text) {
+              fullReply += text
+              controller.enqueue(encoder.encode(text))
+            }
+          }
+          const finalReply = fullReply.trim() || "I'm here for you. How are you feeling right now?"
+          if (!fullReply) {
+            controller.enqueue(encoder.encode(finalReply))
+          }
+          const { error: insertError } = await supabase.from('companion_messages').insert({
+            user_id: user.id,
+            role: 'assistant',
+            content: finalReply,
+          })
+          if (insertError) {
+            console.error('Failed to save bot message to DB:', insertError)
+          }
+        } catch (streamErr) {
+          console.error('Chat stream error:', streamErr)
+          controller.error(streamErr)
+          return
+        }
+        controller.close()
+      },
+    })
 
-    // Save bot message
-    const { data: savedMsg, error: insertError } = await supabase.from('companion_messages').insert({
-      user_id: user.id,
-      role: 'assistant',
-      content: botReply
-    }).select().single()
-
-    if (insertError) {
-      console.error('Failed to save bot message to DB:', insertError)
-    }
-
-    const returnedMessage = savedMsg || {
-      id: Date.now().toString(),
-      role: 'assistant',
-      content: botReply,
-      created_at: new Date().toISOString()
-    }
-
-    return NextResponse.json({ message: returnedMessage })
+    return new Response(readable, {
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+      },
+    })
   } catch (err) {
     console.error('Chat error:', err)
     return NextResponse.json({ error: 'Failed to process chat' }, { status: 500 })

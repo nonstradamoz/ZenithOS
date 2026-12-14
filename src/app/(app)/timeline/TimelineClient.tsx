@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useSyncExternalStore } from 'react'
-import { formatDate, moodLabelToEmoji } from '@/lib/utils'
+import { formatDate } from '@/lib/utils'
 import { BookOpen, Zap, Star } from 'lucide-react'
 
 interface Checkin {
@@ -23,7 +23,6 @@ interface UnifiedEvent {
   type: 'checkin' | 'journal' | 'event'
   title: string
   subtitle: string
-  icon: string
   detail?: string
   score?: number
 }
@@ -54,9 +53,8 @@ export default function TimelineClient({ checkins, journalEntries, timelineEvent
         id: c.id,
         date: c.checked_in_at,
         type: 'checkin' as const,
-        title: `${moodLabelToEmoji(c.mood_label)} ${c.mood_label}`,
+        title: c.mood_label,
         subtitle: `Energy ${c.energy} · Focus ${c.focus} · Stress ${c.stress}`,
-        icon: '⚡',
         detail: c.ai_reflection || undefined,
         score: c.mood,
       })),
@@ -66,7 +64,6 @@ export default function TimelineClient({ checkins, journalEntries, timelineEvent
         type: 'journal' as const,
         title: j.title,
         subtitle: j.themes?.slice(0, 3).map(t => `#${t}`).join(' · ') || 'Journal entry',
-        icon: '📓',
         detail: j.content.slice(0, 120) + (j.content.length > 120 ? '...' : ''),
       })),
       ...timelineEvents.map(e => ({
@@ -75,7 +72,6 @@ export default function TimelineClient({ checkins, journalEntries, timelineEvent
         type: 'event' as const,
         title: e.title,
         subtitle: `${e.category} · ${e.type}`,
-        icon: '⭐',
         detail: e.description || undefined,
         score: e.intensity || undefined,
       })),

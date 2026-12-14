@@ -5,23 +5,26 @@ import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { createClient } from '@/lib/supabase/client'
 import { MoodLabel } from '@/types'
-import { Check, Sparkles, Send } from 'lucide-react'
-import { moodLabelToEmoji } from '@/lib/utils'
+import {
+  Check, Sparkles, Send, Sun, Flame, Target, Waves, Sunrise,
+  Heart, Circle, Cloud, Zap, AlertCircle, CloudRain, Wind,
+  type LucideIcon,
+} from 'lucide-react'
 import { useUIStore } from '@/stores/ui.store'
 
-const MOODS: Array<{ label: MoodLabel; emoji: string; description: string }> = [
-  { label: 'joyful',      emoji: '✨', description: 'Feeling great' },
-  { label: 'energized',   emoji: '🔥', description: 'High energy' },
-  { label: 'focused',     emoji: '🎯', description: 'Sharp & clear' },
-  { label: 'calm',        emoji: '🌊', description: 'At peace' },
-  { label: 'hopeful',     emoji: '🌅', description: 'Optimistic' },
-  { label: 'grateful',    emoji: '💫', description: 'Appreciative' },
-  { label: 'neutral',     emoji: '○',  description: 'Just okay' },
-  { label: 'drained',     emoji: '🌫', description: 'Low energy' },
-  { label: 'anxious',     emoji: '⚡', description: 'On edge' },
-  { label: 'overwhelmed', emoji: '🌊', description: 'Too much' },
-  { label: 'sad',         emoji: '🌧', description: 'Down today' },
-  { label: 'angry',       emoji: '🌪', description: 'Frustrated' },
+const MOODS: Array<{ label: MoodLabel; Icon: LucideIcon; description: string }> = [
+  { label: 'joyful',      Icon: Sun,         description: 'Feeling great' },
+  { label: 'energized',   Icon: Flame,       description: 'High energy' },
+  { label: 'focused',     Icon: Target,      description: 'Sharp & clear' },
+  { label: 'calm',        Icon: Waves,       description: 'At peace' },
+  { label: 'hopeful',     Icon: Sunrise,     description: 'Optimistic' },
+  { label: 'grateful',    Icon: Heart,       description: 'Appreciative' },
+  { label: 'neutral',     Icon: Circle,      description: 'Just okay' },
+  { label: 'drained',     Icon: Cloud,       description: 'Low energy' },
+  { label: 'anxious',     Icon: Zap,         description: 'On edge' },
+  { label: 'overwhelmed', Icon: AlertCircle, description: 'Too much' },
+  { label: 'sad',         Icon: CloudRain,   description: 'Down today' },
+  { label: 'angry',       Icon: Wind,        description: 'Frustrated' },
 ]
 
 const CONTEXT_TAGS = [
@@ -140,7 +143,7 @@ export default function CheckInPage() {
     setMood(m)
     removeWidget()
     addFeed([
-      { id: Date.now().toString(), type: 'user', content: `${moodLabelToEmoji(m)} ${m}` },
+      { id: Date.now().toString(), type: 'user', content: `Mood: ${m}` },
       { id: 'typ1', type: 'typing' }
     ])
     setTimeout(() => {
@@ -155,7 +158,7 @@ export default function CheckInPage() {
   const handleMetricsConfirm = () => {
     removeWidget()
     addFeed([
-      { id: Date.now().toString(), type: 'user', content: `⚡ Energy: ${energy} | 🎯 Focus: ${focus} | 🌊 Stress: ${stress}` },
+      { id: Date.now().toString(), type: 'user', content: `Energy: ${energy} | Focus: ${focus} | Stress: ${stress}` },
       { id: 'typ2', type: 'typing' }
     ])
     setTimeout(() => {
@@ -388,16 +391,16 @@ export default function CheckInPage() {
                 return (
                   <motion.div key={item.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }} className="ml-11 mb-6 mr-4">
                     <div className="grid grid-cols-3 gap-2">
-                      {MOODS.map(({ label, emoji }) => (
+                      {MOODS.map(({ label, Icon }) => (
                         <button
                           key={label}
                           onClick={() => handleMoodSelect(label)}
-                          className={`p-3 rounded-xl border transition-colors flex flex-col items-center justify-center gap-1 shadow-sm ${
+                          className={`p-3 rounded-xl border transition-colors flex flex-col items-center justify-center gap-1.5 shadow-sm ${
                             mood === label ? 'border-primary bg-primary/20 shadow-glow' : 'border-border bg-background/50 hover:border-primary/50 hover:bg-primary/10'
                           }`}
                         >
-                          <span className="text-xl">{emoji}</span>
-                          <span className="text-[10px] font-semibold capitalize text-foreground">{label}</span>
+                          <Icon size={18} className="text-primary" />
+                          <span className="text-[11px] font-medium capitalize text-foreground">{label}</span>
                         </button>
                       ))}
                     </div>

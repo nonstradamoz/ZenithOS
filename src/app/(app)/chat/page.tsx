@@ -1,8 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Sparkles, Send, User } from 'lucide-react'
+import { ArrowUp, Loader2, MessageCircle } from 'lucide-react'
 
 type Message = {
   id: string
@@ -11,192 +10,246 @@ type Message = {
   created_at: string
 }
 
-function ChatBubble({ role, children }: { role: 'user' | 'assistant', children: React.ReactNode }) {
-  const isBot = role === 'assistant'
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10, scale: 0.95 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      className={`flex w-full ${isBot ? 'justify-start' : 'justify-end'} mb-4`}
-    >
-      {isBot ? (
-        <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center mr-3 mt-1 shrink-0 border border-primary/30">
-          <Sparkles size={14} className="text-primary" />
-        </div>
-      ) : (
-        <div className="w-11 shrink-0" />
-      )}
-      <div className={`max-w-[85%] rounded-2xl p-4 text-sm ${
-        isBot 
-          ? 'glass-card rounded-tl-sm text-foreground shadow-sm' 
-          : 'bg-primary text-primary-foreground rounded-tr-sm shadow-glow font-medium'
-      }`}>
-        {children}
-      </div>
-    </motion.div>
-  )
-}
+const STARTER_PROMPTS = [
+  'How have my mood and energy been trending?',
+  'I feel drained today and want to unpack why',
+  'Help me reflect on my focus and stress levels',
+]
 
-function TypingIndicator() {
+function ChatMessage({ role, content }: { role: 'user' | 'assistant'; content: string }) {
+  const isUser = role === 'user'
   return (
-    <ChatBubble role="assistant">
-      <div className="flex gap-1 items-center h-4">
-        <motion.div className="w-1.5 h-1.5 rounded-full bg-foreground/40" animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 0.6, delay: 0 }} />
-        <motion.div className="w-1.5 h-1.5 rounded-full bg-foreground/40" animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 0.6, delay: 0.2 }} />
-        <motion.div className="w-1.5 h-1.5 rounded-full bg-foreground/40" animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 0.6, delay: 0.4 }} />
+    <div className={`flex w-full ${isUser ? 'justify-end' : 'justify-start'}`}>
+      <div
+        className={`max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+          isUser
+            ? 'bg-primary text-primary-foreground rounded-br-sm font-medium'
+            : 'bg-secondary/70 border border-border text-foreground rounded-bl-sm'
+        }`}
+      >
+        {content}
       </div>
-    </ChatBubble>
+    </div>
   )
 }
 
 export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
-  const [isTyping, setIsTyping] = useState(false)
+  const [isStreaming, setIsStreaming] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
 
   const scrollRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     fetch('/api/chat/history')
-      .then(res => res.json())
-      .then(data => {
-        if (data.messages) {
-          setMessages(data.messages)
-        }
-        setIsLoading(false)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.messages) setMessages(data.messages)
       })
-      .catch(() => setIsLoading(false))
+      .catch(() => {})
+      .finally(() => setIsLoading(false))
   }, [])
 
   useEffect(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
-  }, [messages, isTyping])
+  }, [messages, isStreaming])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!input.trim() || isTyping) return
+  const sendMessage = async (text: string) => {
+    const trimmed = text.trim()
+    if (!trimmed || isStreaming) return
 
+    const now = new Date().toISOString()
     const userMsg: Message = {
-      id: Date.now().toString(),
+      id: `user-${crypto.randomUUID()}`,
       role: 'user',
-      content: input.trim(),
-      created_at: new Date().toISOString()
+      content: trimmed,
+      created_at: now,
     }
+    const botId = `bot-${crypto.randomUUID()}`
 
-    setMessages(prev => [...prev, userMsg])
+    setMessages((prev) => [...prev, userMsg])
     setInput('')
-    setIsTyping(true)
+    setIsStreaming(true)
 
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: userMsg.content })
+        body: JSON.stringify({ message: trimmed }),
       })
 
-      if (res.ok) {
-        const data = await res.json()
-        if (data.message) {
-          setMessages(prev => [...prev, data.message])
-        } else {
-          setMessages(prev => [...prev, {
-            id: Date.now().toString(),
+      if (!res.ok || !res.body) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: botId,
             role: 'assistant',
-            content: "Sorry, I couldn't save that message. Did you run the database migration?",
-            created_at: new Date().toISOString()
-          }])
+            content: 'Unable to connect right now. Please try again.',
+            created_at: new Date().toISOString(),
+          },
+        ])
+        return
+      }
+
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let inserted = false
+
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+
+        const chunk = decoder.decode(value, { stream: true })
+        if (!chunk) continue
+
+        if (!inserted) {
+          inserted = true
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: botId,
+              role: 'assistant',
+              content: chunk,
+              created_at: new Date().toISOString(),
+            },
+          ])
+        } else {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === botId ? { ...m, content: m.content + chunk } : m))
+          )
         }
-      } else {
-        setMessages(prev => [...prev, {
-          id: Date.now().toString(),
-          role: 'assistant',
-          content: "I'm sorry, I'm having trouble connecting right now.",
-          created_at: new Date().toISOString()
-        }])
+      }
+
+      if (!inserted) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: botId,
+            role: 'assistant',
+            content: 'I am here to listen. How are you feeling today?',
+            created_at: new Date().toISOString(),
+          },
+        ])
       }
     } catch {
-      setMessages(prev => [...prev, {
-        id: Date.now().toString(),
-        role: 'assistant',
-        content: "Network error. Please try again.",
-        created_at: new Date().toISOString()
-      }])
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: botId,
+          role: 'assistant',
+          content: 'Network error. Please try again.',
+          created_at: new Date().toISOString(),
+        },
+      ])
     } finally {
-      setIsTyping(false)
+      setIsStreaming(false)
+      inputRef.current?.focus()
     }
   }
 
-  return (
-    <div className="min-h-[calc(100vh-4rem)] md:min-h-screen flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl h-[85vh] max-h-[900px] glass-card flex flex-col overflow-hidden relative shadow-2xl">
-        {/* Header */}
-        <div className="p-4 border-b border-border flex items-center gap-3 shrink-0 bg-background/50 backdrop-blur-sm z-10">
-          <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center border border-primary/30 shadow-glow">
-            <Sparkles size={18} className="text-primary" />
-          </div>
-          <div>
-            <h2 className="font-display font-semibold text-foreground">Aura</h2>
-            <p className="text-xs text-muted-foreground flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span> Your AI Companion
-            </p>
-          </div>
-        </div>
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    sendMessage(input)
+  }
 
-        {/* Chat Feed */}
-        <div 
+  return (
+    <div className="min-h-[calc(100vh-4rem)] md:min-h-screen flex items-center justify-center p-3 md:p-6">
+      <div className="w-full max-w-2xl h-[86vh] max-h-[860px] rounded-2xl border border-border bg-card/80 backdrop-blur-md flex flex-col overflow-hidden">
+        {/* Minimal Header */}
+        <header className="px-5 py-4 border-b border-border flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-primary/15 border border-primary/25 flex items-center justify-center">
+              <MessageCircle size={16} className="text-primary" />
+            </div>
+            <div>
+              <h1 className="text-sm font-semibold text-foreground tracking-tight">Aura</h1>
+              <p className="text-xs text-muted-foreground">Personal reflection &amp; well-being</p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+            Online
+          </span>
+        </header>
+
+        {/* Messages */}
+        <div
           ref={scrollRef}
-          className="flex-1 overflow-y-auto p-4 md:p-6 flex flex-col pb-6 custom-scrollbar"
+          className="flex-1 overflow-y-auto px-4 md:px-6 py-5 flex flex-col gap-3 custom-scrollbar"
         >
           {isLoading ? (
-            <div className="flex-1 flex items-center justify-center">
-              <Sparkles className="animate-pulse-slow text-primary/50" size={32} />
+            <div className="flex-1 flex items-center justify-center text-muted-foreground">
+              <Loader2 size={20} className="animate-spin" />
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="my-auto flex flex-col items-center text-center px-4 py-8">
+              <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-4">
+                <MessageCircle size={20} className="text-primary" />
+              </div>
+              <h2 className="font-display text-lg font-semibold text-foreground mb-1.5">
+                Check in with Aura
+              </h2>
+              <p className="text-xs text-muted-foreground max-w-xs mb-6 leading-relaxed">
+                Ask about your mood, energy, focus, stress, or recent check-in patterns.
+              </p>
+              <div className="flex flex-col gap-2 w-full max-w-sm">
+                {STARTER_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => sendMessage(prompt)}
+                    className="text-left text-xs text-foreground/85 bg-secondary/50 hover:bg-secondary border border-border rounded-xl px-3.5 py-2.5 transition-colors"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
             </div>
           ) : (
-            <AnimatePresence mode="popLayout">
-              {messages.length === 0 && (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center my-auto py-10">
-                  <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4 border border-primary/20">
-                    <Sparkles size={24} className="text-primary" />
-                  </div>
-                  <h3 className="font-display font-semibold text-lg text-foreground mb-2">I'm here for you.</h3>
-                  <p className="text-sm text-muted-foreground max-w-[250px] mx-auto">
-                    I remember your check-ins and insights. Feel free to vent, reflect, or just talk about your day.
-                  </p>
-                </motion.div>
-              )}
-              {messages.map(msg => (
-                <ChatBubble key={msg.id} role={msg.role}>
-                  {msg.content}
-                </ChatBubble>
+            <>
+              {messages.map((msg) => (
+                <ChatMessage key={msg.id} role={msg.role} content={msg.content} />
               ))}
-              {isTyping && <TypingIndicator key="typing" />}
-            </AnimatePresence>
+              {isStreaming && messages[messages.length - 1]?.role === 'user' && (
+                <div className="flex justify-start">
+                  <div className="bg-secondary/70 border border-border rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-pulse [animation-delay:150ms]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-pulse [animation-delay:300ms]" />
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
 
-        {/* Input */}
-        <div className="p-4 bg-background/80 backdrop-blur-md border-t border-border mt-auto shrink-0 z-10">
-          <form onSubmit={handleSubmit} className="flex items-center gap-3 relative">
-            <input
-              type="text"
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              disabled={isTyping || isLoading}
-              placeholder="Share what's on your mind..."
-              className="flex-1 bg-muted/50 border border-border rounded-full px-5 py-3.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all placeholder:text-muted-foreground"
-            />
-            <button 
-              type="submit"
-              disabled={!input.trim() || isTyping || isLoading}
-              className="w-12 h-12 rounded-full btn-primary flex items-center justify-center shrink-0 disabled:opacity-50 shadow-glow"
-            >
-              <Send size={18} className="ml-0.5" />
-            </button>
-          </form>
-        </div>
+        {/* Input Bar */}
+        <form
+          onSubmit={handleSubmit}
+          className="p-3 md:p-4 border-t border-border bg-background/40 flex items-center gap-2.5 shrink-0"
+        >
+          <input
+            ref={inputRef}
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            disabled={isStreaming || isLoading}
+            placeholder="Write about how you feel or ask about your patterns..."
+            className="flex-1 bg-secondary/60 border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 transition-colors"
+          />
+          <button
+            type="submit"
+            disabled={!input.trim() || isStreaming || isLoading}
+            aria-label="Send message"
+            className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 disabled:opacity-40 hover:opacity-90 transition-opacity"
+          >
+            {isStreaming ? <Loader2 size={16} className="animate-spin" /> : <ArrowUp size={16} />}
+          </button>
+        </form>
       </div>
     </div>
   )

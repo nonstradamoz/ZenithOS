@@ -9,7 +9,7 @@ import EmotionTrendChart from '@/components/analytics/EmotionTrendChart'
 import AIReflectionCard from '@/components/dashboard/AIReflectionCard'
 import BurnoutIndicator from '@/components/analytics/BurnoutIndicator'
 import InsightsList from '@/components/dashboard/InsightsList'
-import { getGreeting, moodLabelToEmoji, formatDate } from '@/lib/utils'
+import { getGreeting, formatDate } from '@/lib/utils'
 import { Zap, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 
@@ -40,7 +40,7 @@ export default function DashboardClient({ profile: _profile, stats, userName }: 
         </h1>
         {todayCheckin ? (
           <p className="text-muted-foreground mt-2 flex items-center gap-2 text-sm">
-            <span className="text-lg">{moodLabelToEmoji(todayCheckin.mood_label)}</span>
+            <span className="w-2 h-2 rounded-full bg-primary" />
             Feeling <span className="text-foreground capitalize font-medium">{todayCheckin.mood_label}</span> today
           </p>
         ) : (
