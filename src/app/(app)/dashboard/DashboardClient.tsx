@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { useUIStore } from '@/stores/ui.store'
 import { DashboardStats, Profile } from '@/types'
 import GlassCard from '@/components/ui/GlassCard'
@@ -19,8 +19,11 @@ interface Props {
   userName: string
 }
 
+const emptySubscribe = () => () => {}
+
 export default function DashboardClient({ profile: _profile, stats, userName }: Props) {
   const syncModeFromCheckin = useUIStore(s => s.syncModeFromCheckin)
+  const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false)
 
   useEffect(() => {
     syncModeFromCheckin(stats.todayCheckin)
@@ -31,9 +34,9 @@ export default function DashboardClient({ profile: _profile, stats, userName }: 
   return (
     <div className="page-shell">
       <header className="mb-10">
-        <p className="section-label mb-2">{formatDate(new Date(), 'long')}</p>
+        <p className="section-label mb-2">{isClient ? formatDate(new Date(), 'long') : '\u00A0'}</p>
         <h1 className="font-display text-3xl md:text-[2.5rem] font-semibold text-foreground tracking-tight">
-          {getGreeting(userName)}
+          {isClient ? getGreeting(userName) : `Welcome, ${userName}.`}
         </h1>
         {todayCheckin ? (
           <p className="text-muted-foreground mt-2 flex items-center gap-2 text-sm">

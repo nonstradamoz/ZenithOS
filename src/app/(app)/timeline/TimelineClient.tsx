@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { formatDate, moodLabelToEmoji } from '@/lib/utils'
 import { BookOpen, Zap, Star } from 'lucide-react'
 
@@ -44,7 +44,10 @@ function groupByMonth(events: UnifiedEvent[]) {
   return groups
 }
 
+const emptySubscribe = () => () => {}
+
 export default function TimelineClient({ checkins, journalEntries, timelineEvents }: Props) {
+  const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false)
   const unified: UnifiedEvent[] = useMemo(() => {
     const items: UnifiedEvent[] = [
       ...checkins.map(c => ({
@@ -138,7 +141,7 @@ export default function TimelineClient({ checkins, journalEntries, timelineEvent
                             )}
                           </div>
                           <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                            <span className="text-[11px] text-muted-foreground">{formatDate(ev.date, 'relative')}</span>
+                            <span className="text-[11px] text-muted-foreground">{isClient ? formatDate(ev.date, 'relative') : '\u00A0'}</span>
                             {ev.score !== undefined && (
                               <span className="text-xs font-semibold text-primary bg-primary/10 border border-primary/20 rounded-lg px-2 py-0.5">
                                 {ev.score}/10
