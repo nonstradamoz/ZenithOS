@@ -1,14 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import OpenAI from 'openai'
+import { getGeminiClient, GEMINI_FREE_MODEL } from '@/lib/gemini/client'
 import { buildCompanionPrompt } from '@/lib/openai/prompts'
-
-function getOpenAI() {
-  return new OpenAI({
-    apiKey: process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY,
-    baseURL: 'https://api.groq.com/openai/v1',
-  })
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -63,17 +56,27 @@ export async function POST(req: NextRequest) {
       formattedHistory.push({ role: 'user', content: message })
     }
 
-    const response = await getOpenAI().chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
-      messages: [
-        { role: 'system', content: systemPrompt },
-        ...formattedHistory
-      ],
-      max_tokens: 500,
-      temperature: 0.7,
+    const geminiContents = formattedHistory.map((m) => ({
+      role: m.role === 'assistant' ? ('model' as const) : ('user' as const),
+      parts: [{ text: m.content }],
+    }))
+
+    // Gemini requires conversation history to start with a user turn
+    while (geminiContents.length > 1 && geminiContents[0].role === 'model') {
+      geminiContents.shift()
+    }
+
+    const response = await getGeminiClient().models.generateContent({
+      model: GEMINI_FREE_MODEL,
+      contents: geminiContents,
+      config: {
+        systemInstruction: systemPrompt,
+        maxOutputTokens: 500,
+        temperature: 0.7,
+      },
     })
 
-    const botReply = response.choices[0]?.message?.content?.trim() || "I'm not sure what to say, but I'm here for you."
+    const botReply = response.text?.trim() || "I'm not sure what to say, but I'm here for you."
 
     // Save bot message
     const { data: savedMsg, error: insertError } = await supabase.from('companion_messages').insert({

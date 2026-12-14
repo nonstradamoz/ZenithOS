@@ -1,14 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import OpenAI from 'openai'
+import { getGeminiClient, GEMINI_FREE_MODEL } from '@/lib/gemini/client'
 import { buildJournalAnalysisPrompt } from '@/lib/openai/prompts'
-
-function getOpenAI() {
-  return new OpenAI({
-    apiKey: process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY,
-    baseURL: 'https://api.groq.com/openai/v1',
-  })
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -20,16 +13,19 @@ export async function POST(req: NextRequest) {
 
     const prompt = buildJournalAnalysisPrompt(content)
 
-    const response = await getOpenAI().chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
-      messages: [{ role: 'user', content: prompt }],
-      max_tokens: 500,
-      temperature: 0.6,
+    const response = await getGeminiClient().models.generateContent({
+      model: GEMINI_FREE_MODEL,
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        maxOutputTokens: 500,
+        temperature: 0.6,
+      },
     })
 
-    let text = response.choices[0]?.message?.content?.trim() || '{}'
+    let text = response.text?.trim() || '{}'
     
-    // Strip markdown formatting if Groq returns it
+    // Strip markdown formatting if returned
     if (text.startsWith('```')) {
       text = text.replace(/^```(json)?\n?/, '').replace(/```$/, '').trim()
     }

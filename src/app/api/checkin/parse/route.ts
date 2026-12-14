@@ -1,13 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import OpenAI from 'openai'
+import { getGeminiClient, GEMINI_FREE_MODEL } from '@/lib/gemini/client'
 import { buildCheckinParsePrompt } from '@/lib/openai/prompts'
-
-function getOpenAI() {
-  return new OpenAI({
-    apiKey: process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY,
-    baseURL: 'https://api.groq.com/openai/v1',
-  })
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -18,15 +11,17 @@ export async function POST(req: NextRequest) {
 
     const prompt = buildCheckinParsePrompt(message, currentState || {})
     
-    const response = await getOpenAI().chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
-      messages: [{ role: 'system', content: prompt }],
-      response_format: { type: 'json_object' },
-      max_tokens: 300,
-      temperature: 0.5,
+    const response = await getGeminiClient().models.generateContent({
+      model: GEMINI_FREE_MODEL,
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        maxOutputTokens: 300,
+        temperature: 0.5,
+      },
     })
 
-    const content = response.choices[0]?.message?.content?.trim() || '{}'
+    const content = response.text?.trim() || '{}'
     const cleanedContent = content.replace(/```json\n?|```/g, '').trim()
     
     let parsed

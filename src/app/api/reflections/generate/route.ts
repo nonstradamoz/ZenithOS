@@ -1,14 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import OpenAI from 'openai'
+import { getGeminiClient, GEMINI_FREE_MODEL } from '@/lib/gemini/client'
 import { buildReflectionPrompt } from '@/lib/openai/prompts'
-
-function getOpenAI() {
-  return new OpenAI({
-    apiKey: process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY,
-    baseURL: 'https://api.groq.com/openai/v1',
-  })
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -48,14 +41,16 @@ export async function POST(req: NextRequest) {
     const userName = profile?.display_name || 'there'
     const prompt = buildReflectionPrompt(checkin, recentCheckins || [], userName)
 
-    const response = await getOpenAI().chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
-      messages: [{ role: 'user', content: prompt }],
-      max_tokens: 150,
-      temperature: 0.8,
+    const response = await getGeminiClient().models.generateContent({
+      model: GEMINI_FREE_MODEL,
+      contents: prompt,
+      config: {
+        maxOutputTokens: 150,
+        temperature: 0.8,
+      },
     })
 
-    const reflection = response.choices[0]?.message?.content?.trim() || ''
+    const reflection = response.text?.trim() || ''
 
     return NextResponse.json({ reflection })
   } catch (err) {

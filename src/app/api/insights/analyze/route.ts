@@ -1,14 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import OpenAI from 'openai'
+import { getGeminiClient, GEMINI_FREE_MODEL } from '@/lib/gemini/client'
 import { buildPatternAnalysisPrompt } from '@/lib/openai/prompts'
-
-function getOpenAI() {
-  return new OpenAI({
-    apiKey: process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY,
-    baseURL: 'https://api.groq.com/openai/v1',
-  })
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -34,21 +27,24 @@ export async function POST(req: NextRequest) {
 
     const prompt = buildPatternAnalysisPrompt(JSON.stringify(checkins, null, 2), userName)
 
-    const response = await getOpenAI().chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
-      messages: [{ role: 'user', content: prompt }],
-      max_tokens: 800,
-      temperature: 0.7,
+    const response = await getGeminiClient().models.generateContent({
+      model: GEMINI_FREE_MODEL,
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        maxOutputTokens: 800,
+        temperature: 0.7,
+      },
     })
 
-    const content = response.choices[0]?.message?.content?.trim() || '[]'
+    const content = response.text?.trim() || '[]'
     const cleanedContent = content.replace(/```json\n?|```/g, '').trim()
     let insights = []
     
     try {
       insights = JSON.parse(cleanedContent)
     } catch (e) {
-      console.error('Failed to parse OpenAI response:', content)
+      console.error('Failed to parse Gemini response:', content)
       return NextResponse.json({ error: 'Failed to parse AI response' }, { status: 500 })
     }
 
